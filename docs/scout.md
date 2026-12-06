@@ -2,8 +2,8 @@
 
 ## 1. How it works (5 lines)
 1. `web_search` tool queries live news via Serper (LangChain `GoogleSerperAPIWrapper`, `type="news"`, k=8).
-2. The Scout agent (`agents/scout.py`) runs AT LEAST 3 distinct searches: ports, weather/typhoon, geopolitics/strikes.
-3. Only events from the last 30 days on watchlist lanes (Taiwan / China / India) are kept, with delay range + worst-case.
+2. The Scout agent (`agents/scout.py`) runs the SEARCH PLAN built from the ERP watchlist: one sweep per event family plus one query per supplier name and per part category, capped by `SCOUT_MAX_SEARCHES` (default 14). See section 10.
+3. Only events from the last 30 days that touch a watchlist supplier (primary or backup), its country or port, or a part category are kept. A DELAY event carries a delay range + worst-case; other impact kinds may say `n/a`.
 4. Output follows the fixed Scout handover format (`## Disruption events` + `## Verdict`) for the Analyst (Person 5).
 5. All failures return `SEARCH UNAVAILABLE: ...` — the agent retries with a shorter query, never invents news/URLs.
 
@@ -90,7 +90,8 @@ Prompt enforcement: "Only use URLs that appear in search results. Every event ne
 Test over 5 runs: check the label follows the rule above (e.g. single-aggregator typhoon claim must not be `high`), and that sample (a) typhoon keeps `high` only when 2 sources exist.
 
 ## 6. Geofencing to watchlist
-Watchlist countries: Taiwan, China, India. Lanes: Kaohsiung, Keelung, Yantian, domestic India road.
+Superseded by section 10: the geofence is the watchlist text built from the ERP (all suppliers, no country is hard-coded in `agents/scout.py`).
+Historic note (Taiwan / China / India demo): lanes were Kaohsiung, Keelung, Yantian, domestic India road.
 Phrasing tested: country-level filter "Ignore events outside the watchlist countries" +
 "Keep only events from the last 30 days that plausibly affect Taiwan, China or India lanes in the watchlist."
 Why this: listing every port/city bloats the prompt and still misses aliases (e.g. "Taiwan Strait" vs "Kaohsiung").
@@ -140,3 +141,30 @@ watchlist-only ✓ (observed), real copied URLs, `Worst-case delay: N days` stat
 format, quiet day → `NO MATERIAL DISRUPTION FOUND`.
 
 Handover: Scout ready; sample outputs above; `enable_simulated_failure()` is in `tools.search_tool`.
+
+## 10. Any news that can hit the supply chain (taxonomy, scope, search plan)
+**Taxonomy** (`schemas/taxonomy.py`, data not prose). Families: `PORT_SHIPPING, WEATHER_DISASTER, TRADE_GEOPOLITICS, LABOUR, SUPPLIER_SPECIFIC, MATERIALS_PRICE, INFRASTRUCTURE, HEALTH_SAFETY`. Impact kinds: `DELAY, SUPPLY_CUT, BACKUP_WEAKENED, COST, QUALITY`.
+
+**Output format** (each event adds three lines to the old block):
+```text
+1. Location/port: Yantian port, Shenzhen | Country: China
+   Family: LABOUR
+   Type: dockworkers strike
+   Impact kind: DELAY
+   Scope: lane=Yantian; suppliers=S401; categories=Battery   (only the keys that apply)
+   Date: 2026-12-02
+   Delay range: 7-10 days | Worst-case delay: 10 days
+```
+- `Delay range: n/a | Worst-case delay: n/a` is accepted for SUPPLY_CUT, BACKUP_WEAKENED, COST and QUALITY only; a DELAY event must have numbers (SOP 2.2 upper end).
+- Old reports without `Family`, `Impact kind` and `Scope` (for example `samples/scout_typhoon.md`) still parse: family is inferred from the free-text Type (unclassified when nothing matches), impact kind is DELAY, scope is the event's country and location.
+- `parse_scout_report` rejects an unknown family, impact kind, supplier id or scope key with a message the Scout can fix.
+
+**Incident grouping (SOP-SC-014 2.3).** The two-source rule groups events by a stable key: family + canonical scope + date (`ScoutEvent.key`), not by the first word of the type. The same storm worded differently is one incident; two different families or scopes on one day stay separate. Write one event per incident with an identical Scope.
+
+**Severity.** No policy number changed. Where SOP-SC-014 section 2 (table, page 1) already makes a type L3 (export ban, blockade, supplier force majeure notice), `policy_check.check` requires severity L3 for a tagged payload whose summary says so.
+
+**Watchlist and search plan.** `tools.sql_tools.get_watchlist()` lists ALL suppliers (primary and backup) with id, role, country, export port and part categories, then a numbered SEARCH PLAN (`taxonomy.build_search_plan`): the 8 family sweeps (queries built from the watchlist countries and ports), then supplier-name and part-category queries alternating, cut at `SCOUT_MAX_SEARCHES` (default 14; raise it to cover every supplier). The task prompt tells the Scout the same cap.
+
+**Web Search tool.** `web_search(query, family="")`; a single query string still works. Each call emits a run-log row through `tools.run_log.emit('search', ..., family=family, data={'sources': n})` (no-op without `SCM_RUN_ID`); a fallback or `SEARCH UNAVAILABLE` emits kind `recovery` at level `warn`.
+
+**Replay samples** (`samples/`): `scout_strike_yantian.md` (labour, DELAY 10 days), `scout_fire_penang.md` (supplier-specific, BACKUP_WEAKENED), `scout_export_curbs.md` (trade, SUPPLY_CUT on the Battery category). The Scout checks require event dates within 30 days of the run, so refresh the `Date:` lines when replaying later.

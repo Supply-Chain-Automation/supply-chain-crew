@@ -31,8 +31,10 @@ def load_exposure_erp(engine) -> dict:
             "s.supplier_id AS primary, s.country, s.export_port AS port "
             "FROM inventory i JOIN supplier_parts sp ON sp.part_id = i.part_id AND sp.sourcing_role = 'PRIMARY' "
             "JOIN suppliers s ON s.supplier_id = sp.supplier_id")).mappings().all()
+    from tools.exposure import load_snapshot            # exposure by lane, supplier or category is recomputed from this
     return {"parts": {r["part_id"]: {"cover": float(r["cover"]), "daily": int(r["daily"]), "primary": r["primary"],
-                                     "country": r["country"], "port": r["port"]} for r in rows}}
+                                     "country": r["country"], "port": r["port"]} for r in rows},
+            "snapshot": load_snapshot(engine)}
 
 
 def make_analyst_guardrail(scout_task, engine_factory=None):

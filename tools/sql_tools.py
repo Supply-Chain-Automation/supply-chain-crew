@@ -34,12 +34,33 @@ def get_db() -> SQLDatabase:
     return _db
 
 
-def get_watchlist() -> str:
+def get_watch_entities() -> list[dict]:
+    """Every supplier (PRIMARY and APPROVED_BACKUP) with country, export port and the part categories it supplies."""
     rows = get_db()._execute(
-        "SELECT DISTINCT s.supplier_name, s.country, COALESCE(s.export_port, 'Domestic (road)') AS export_port FROM suppliers s "
-        "JOIN supplier_parts sp USING (supplier_id) WHERE sp.sourcing_role = 'PRIMARY' "
-        "ORDER BY s.country, s.supplier_name")
-    return "; ".join(f"{r['supplier_name']} ({r['country']}, port {r['export_port']})" for r in rows)
+        "SELECT s.supplier_id, s.supplier_name, s.country, COALESCE(s.export_port, 'Domestic (road)') AS export_port, "
+        "BOOL_OR(sp.sourcing_role = 'PRIMARY') AS is_primary, "
+        "STRING_AGG(DISTINCT p.category, ',' ORDER BY p.category) AS categories "
+        "FROM suppliers s JOIN supplier_parts sp USING (supplier_id) JOIN parts p USING (part_id) "
+        "GROUP BY s.supplier_id, s.supplier_name, s.country, s.export_port ORDER BY s.country, s.supplier_name")
+    return [{"supplier_id": r["supplier_id"], "supplier_name": r["supplier_name"], "country": r["country"], "port": r["export_port"],
+             "role": "primary" if r["is_primary"] else "backup", "categories": [c for c in (r["categories"] or "").split(",") if c]}
+            for r in rows]
+
+
+def format_watchlist(entities: list[dict], plan: list[dict] | None = None) -> str:
+    from schemas.taxonomy import build_search_plan, format_plan
+    sup = "; ".join(f"{e['supplier_id']} {e['supplier_name']} ({e['role']}, {e['country']}, port {e['port']}, parts: "
+                    f"{', '.join(e['categories'])})" for e in entities)
+    cats = ", ".join(sorted({c for e in entities for c in e["categories"]}))
+    plan = plan if plan is not None else build_search_plan(entities)
+    return (f"Suppliers (primary and backup): {sup}\nPart categories: {cats}\n"
+            f"SEARCH PLAN (run these in order, passing the family tag to Web Search; at most {len(plan)} searches):\n{format_plan(plan)}")
+
+
+def get_watchlist() -> str:
+    """All suppliers (primary and backup) plus the search plan; the Scout derives its geofence from this text."""
+    entities = get_watch_entities()
+    return format_watchlist(entities) if entities else ""
 
 
 @tool("List ERP Tables")

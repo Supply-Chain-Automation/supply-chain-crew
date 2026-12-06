@@ -1,0 +1,41 @@
+applied: nothing (database is current)
+INFO:     Will watch for changes in these directories: ['D:\\Live Project\\fore lms\\supply-chain-crew']
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:     Started reloader process [22204] using WatchFiles
+INFO:     Started server process [21488]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     127.0.0.1:61486 - "GET /api/health HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:61506 - "GET /api/health/live HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61508 - "GET /api/me HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:61510 - "GET /api/me HTTP/1.1" 401 Unauthorized
+SCM_SESSION_SECRET is not set: using the development secret. Set it before exposing the API.
+INFO:     127.0.0.1:61514 - "POST /api/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61519 - "GET /api/admin/routes HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61523 - "GET /api/admin/dlq HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61522 - "GET /api/admin/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61531 - "GET /api/overview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61534 - "GET /api/events HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61537 - "GET /api/events/SCD-20261003-EE6222 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61542 - "GET /api/approvals?mine=0 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61545 - "GET /api/events/SCD-20261003-EE6222 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61549 - "GET /api/runs HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61552 - "GET /api/inventory HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61555 - "GET /api/suppliers HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58512 - "GET /api/policy/clauses HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58515 - "GET /api/audit HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52994 - "GET /api/signals HTTP/1.1" 501 Not Implemented
+WARNING:  WatchFiles detected changes in 'tools\news_fetch.py'. Reloading...
+ INFO:     127.0.0.1:49217 - "GET /api/health/live HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49219 - "GET /api/me HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:49221 - "GET /api/me HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:49234 - "GET /api/health/live HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49236 - "GET /api/me HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:49238 - "GET /api/me HTTP/1.1" 401 Unauthorized
+INFO:     127.0.0.1:49242 - "POST /api/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49246 - "GET /api/overview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49257 - "GET /api/events HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49261 - "GET /api/events/SCD-20261206-8C989B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49267 - "GET /api/events/SCD-20261206-8C989B HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54655 - "POST /api/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54655 - "GET /api/events/SCD-20261206-8C989B HTTP/1.1" 200 OK

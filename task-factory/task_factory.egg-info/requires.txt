@@ -1,0 +1,6 @@
+harbor==0.25.*
+pydantic>=2.6
+httpx>=0.27
+
+[dev]
+pytest>=8

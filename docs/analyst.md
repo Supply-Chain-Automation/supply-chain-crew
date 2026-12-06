@@ -53,3 +53,20 @@ SELECT ... FROM v_part_risk ... (joins over suppliers/supplier_parts/inventory/p
 1. **Arithmetic in SQL vs LLM:** LLM multiplication slips on e.g. 16800×1.2; the `query_erp` docstring pushes gap/shortfall into SQL expressions (`(21+5-days_of_cover)*daily_consumption`) so the DB computes exactly. Tested: 5/5 runs matched A5 with SQL arithmetic; LLM arithmetic showed occasional rounding drift.
 2. **Lane filter before trigger:** P-5001 (cover 25 < 26) looks triggerable but is Yantian/China — out of scope for a Taiwan event. Chosen pattern: filter by `primary_country IN (...) OR shipping_route LIKE 'Kaohsiung%'/'Keelung%'` FIRST, then apply SOP 3.2 gap test.
 3. **Capacity sharing:** S301 serves P-1001/P-3001/P-3002 on per-part capacities 12000/30000/15000. In this demo only P-3002 needs S301 (26000 vs 15000 → breach, flagged for Coordinator §4.6). If P-1001 also fell back to S301, summed demand would exceed any line; we did not hard-code the check — proposed Owner: Analyst vs Coordinator is Coordinator §4.6 per SOP.
+
+## Deterministic exposure resolver (any event, not only a typhoon)
+`tools/exposure.py` maps an event scope to exposure with the read-only connection; the Analyst calls it as the tool **Resolve Exposure** instead of improvising joins, and the Analyst guardrail recomputes every row from the same code.
+
+`resolve_exposure(scope, worst_case_delay_days | None)`; scope = `{lanes, supplier_ids, part_categories}`.
+- Lane: the primary supplier's country or export port, or the origin port of an open PO (status CONFIRMED or IN_TRANSIT), matches the lane label (`Taiwan ports`, `Yantian`). Supplier id and part category match directly. `matched_by` is `lane`, `supplier` or `category` (in that order when several apply).
+- Per part: `days_of_cover`, `daily_consumption`, `delay_days`, `gap_days` (`delay + 5 - cover`), `shortfall_units`, `matched_by`, `primary_hit`, `backup_hit`, `eligible_backups` (APPROVED backups not themselves hit by the event; a CONDITIONAL backup such as S402 never counts) and `eligible_backup_ids`. Also returned: the open POs and the backups the event hits.
+- No delay (`None`) means gap and shortfall are `None`: nothing is invented.
+- A part where only a backup is hit has `primary_hit: false`; it is reported under `## Eligible backups`, not under `## Exposed parts`.
+
+Analyst output changes: `worst_case_delay`, `gap_days` and `shortfall_units` may be `n/a` for events without a delay, and a new optional `## Eligible backups` table (`part_id | eligible_backups | matched_by`) is verified against the resolver. Old reports and the A5 maths above are unchanged.
+
+| Scenario | Scope | Result |
+|---|---|---|
+| Yantian labour strike, 10 days | lane=Yantian | P-5001: cover 25, gap 10+5-25 = -10, no shortfall, stays on watch, no RFQ |
+| Penang Semicon fire | suppliers=S201 | P-1001 has 1 eligible backup (S301), P-1002 has 0; no delay |
+| Battery export curbs | categories=Battery | P-5001 matched by category; S402 is CONDITIONAL so 0 eligible backups; no delay |

@@ -2,6 +2,7 @@
 Pure functions: the ERP snapshot is passed in, so they are unit-testable without a database."""
 import math
 
+from schemas import taxonomy
 from schemas.policy_constants import (BUFFER_DAYS, QTY_UPLIFT, STOCKOUT_NOTIFY_DAYS, approver_for, severity_for)
 
 _SEV_RANK = {"L1": 1, "L2": 2, "L3": 3}
@@ -31,6 +32,13 @@ def check(p: dict, erp: dict, retrieved: set | None = None, retrieved_clauses: s
     worst = max((a["projected_delay_days"] for a in parts), default=0)
     if _SEV_RANK[p["severity"]] < _SEV_RANK[severity_for(worst)]:
         errs.append(f"severity must be at least {severity_for(worst)} for worst-case delay {worst} days (SOP 2)")
+    kind = p.get("impact_kind")
+    if kind in taxonomy.NO_RFQ_KINDS and (rfqs or p["action_type"] == "RFQ"):
+        errs.append(f"impact_kind {kind} never raises an RFQ automatically (policy decision pending the Head of SCM): "
+                    "use MONITOR_ONLY or CONTINGENCY_PLAN with empty rfqs")
+    if (p.get("event_family") or kind) and taxonomy.forces_l3(p.get("disruption_summary", "")) and p["severity"] != "L3":
+        errs.append("severity must be L3: an export ban, blockade or supplier force majeure notice is Critical whatever the delay "
+                    "(SOP-SC-014 section 2 table, page 1)")
     for r in rfqs:
         sid, pid = r["supplier_id"], r["part_id"]
         row = erp.get((sid, pid))
@@ -99,6 +107,19 @@ def derive(p: dict, erp: dict) -> dict:
             seen.add(pid)
             notes.append({"part_id": pid, "days_of_cover": round(part["cover"], 1), "reason": reason})
     p["stockout_gaps"], p["production_notifications"] = gaps, notes
+    kind, hit = p.get("impact_kind"), (p.get("scope") or {}).get("supplier_ids", [])
+    review = []
+    if kind == "BACKUP_WEAKENED":
+        from tools.exposure import count_eligible_backups
+        for a in p.get("affected_parts", []):
+            n = count_eligible_backups(erp, a["part_id"], hit)
+            review.append(f"{a['part_id']} has {n} eligible backup{'s' if n != 1 else ''} after this event "
+                          f"({', '.join(hit) or 'the affected supplier'} unavailable); no RFQ is raised (SOP-SC-014 3.4)")
+        review.append("Human review required: backup coverage is reduced but no part is delayed; policy decision pending the Head of Supply Chain Management")
+    elif kind in taxonomy.REVIEW_KINDS:
+        review.append(f"Human review required: {kind.replace('_', ' ').lower()} event with no delay estimate; no RFQ is raised automatically "
+                      "(policy decision pending the Head of Supply Chain Management)")
+    p["contingency_actions"] = list(p.get("contingency_actions", [])) + [r for r in review if r not in p.get("contingency_actions", [])]
     extra = [f"Combine the RFQ for {g['part_id']} with air freight (SOP-SC-014 4.1, 4.7): stock-out gap {g['gap_days']:g} days" for g in gaps]
     extra += [f"Notify Production Planning about {n['part_id']}: {n['reason']}" for n in notes]
     p["contingency_actions"] = list(p.get("contingency_actions", [])) + [e for e in extra if e not in p.get("contingency_actions", [])]

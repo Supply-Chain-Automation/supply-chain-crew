@@ -1,0 +1,17 @@
+{
+  "click": {
+    "slug": "pallets/click",
+    "tag": "8.5.1",
+    "commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1"
+  },
+  "zod": {
+    "slug": "colinhacks/zod",
+    "tag": "v4.5.4",
+    "commit": "e8e206fa33ac5fe7ce20a2beb12d57b1cb3df653"
+  },
+  "jsoncpp": {
+    "slug": "open-source-parsers/jsoncpp",
+    "tag": "1.9.8",
+    "commit": "8519b8381f3c741ad1421f88237b1deda0b11412"
+  }
+}

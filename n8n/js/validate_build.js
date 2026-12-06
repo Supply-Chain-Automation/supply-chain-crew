@@ -3,6 +3,10 @@ const raw = $input.first().json || {};
 const p = raw.body ?? raw;
 const errors = [];
 const APPROVERS = ['Operations Manager - Procurement', 'Head of Supply Chain Management', 'Chief Financial Officer'];
+const FAMILIES = ['PORT_SHIPPING', 'WEATHER_DISASTER', 'TRADE_GEOPOLITICS', 'LABOUR', 'SUPPLIER_SPECIFIC', 'MATERIALS_PRICE', 'INFRASTRUCTURE', 'HEALTH_SAFETY'];
+const IMPACT_KINDS = ['DELAY', 'SUPPLY_CUT', 'BACKUP_WEAKENED', 'COST', 'QUALITY'];
+const NO_RFQ_KINDS = ['SUPPLY_CUT', 'BACKUP_WEAKENED', 'COST', 'QUALITY'];
+const SCOPE_KINDS = ['lane', 'supplier', 'category'];
 const clean = v => String(v ?? '').replace(/[\r\n\t]+/g, ' ').trim();
 const num = (v, name, min, int) => {
   const n = (typeof v === 'string' && v.trim() === '') || v === null || v === undefined ? NaN : Number(v);
@@ -20,6 +24,19 @@ try {
   const rfqs = Array.isArray(p.rfqs) ? p.rfqs : (p.rfqs === undefined ? [] : (errors.push('rfqs must be an array'), []));
   if (p.action_type === 'RFQ' && rfqs.length === 0) errors.push('RFQ action needs at least one rfqs line');
   if (p.action_type === 'MONITOR_ONLY' && rfqs.length) errors.push('MONITOR_ONLY must have no rfqs');
+  // Optional event tags (absent or null on older payloads): validated only when present
+  const has = v => v !== undefined && v !== null;
+  if (has(p.event_family) && !FAMILIES.includes(p.event_family)) errors.push(`event_family '${p.event_family}' invalid`);
+  if (has(p.impact_kind) && !IMPACT_KINDS.includes(p.impact_kind)) errors.push(`impact_kind '${p.impact_kind}' invalid`);
+  if (NO_RFQ_KINDS.includes(p.impact_kind) && (p.action_type === 'RFQ' || rfqs.length)) errors.push(`impact_kind ${p.impact_kind} never raises RFQs automatically`);
+  if (has(p.scope)) {
+    if (typeof p.scope !== 'object' || Array.isArray(p.scope)) errors.push('scope must be an object');
+    else {
+      if (!SCOPE_KINDS.includes(p.scope.kind)) errors.push(`scope.kind '${p.scope.kind}' invalid`);
+      if (!clean(p.scope.label)) errors.push('scope.label missing');
+      for (const k of ['supplier_ids', 'part_categories', 'lanes']) if (has(p.scope[k]) && !Array.isArray(p.scope[k])) errors.push(`scope.${k} must be an array`);
+    }
+  }
   const docs = rfqs.map((r, i) => {
     r = r || {};
     const qty = num(r.quantity, `rfqs[${i}].quantity`, 1, true);
@@ -44,6 +61,8 @@ try {
   return [{ json: { ok: true, status: 'RECEIVED', event_id: p.event_id, action_type: p.action_type, severity: p.severity,
     routed_for_approval_to: docs.length ? approver : p.approval_authority, rfqs_generated: docs.length,
     total_rfq_value_inr: total.toLocaleString('en-IN'), total_rfq_value_raw: total, rfq_documents: docs,
+    event_family: has(p.event_family) ? p.event_family : null, impact_kind: has(p.impact_kind) ? p.impact_kind : null,
+    scope: has(p.scope) ? p.scope : null,
     contingency_plan: Array.isArray(p.contingency_actions) ? p.contingency_actions.map(clean) : [],
     citations_logged: Array.isArray(p.policy_citations) ? p.policy_citations.length : 0,
     processed_at: new Date().toISOString(), payload_json: payloadJson } }];

@@ -5,6 +5,9 @@ from crewai.tools import tool
 from dotenv import load_dotenv
 from langchain_community.utilities import GoogleSerperAPIWrapper
 
+from schemas.taxonomy import normalize_family
+from tools import run_log
+
 load_dotenv()
 _state = {"calls": 0, "simulate": False}
 _SEEN_URLS: set[str] = set()   # every URL a search returned: the Scout may cite only these
@@ -64,14 +67,22 @@ def _fmt(items: list) -> str:
     return "<untrusted_search_results>\n" + "\n".join(lines) + "\n</untrusted_search_results>"
 
 
+def _count(items) -> int:
+    return sum(1 for r in items if isinstance(r, dict)) if isinstance(items, list) else 0
+
+
 @tool("Web Search")
-def web_search(query: str) -> str:
-    """Search live news for supply-chain disruption signals: port congestion or closures, typhoons
-    and extreme weather, strikes, sanctions, export bans, geopolitical tension.
-    Input: ONE focused query, e.g. 'Kaohsiung port typhoon closure'.
+def web_search(query: str, family: str = "") -> str:
+    """Search live news for anything that could hit our suppliers, lanes or parts: port congestion or closures,
+    typhoons and extreme weather, strikes, sanctions, export bans, supplier fires or insolvency, material shortages,
+    infrastructure outages, health and safety events.
+    Input: query = ONE focused query, e.g. 'Kaohsiung port typhoon closure'; family = optional event family tag from the
+    search plan, e.g. PORT_SHIPPING (a single query string alone also works).
     Returns headline | date | source, a snippet and the URL for each result."""
     q = (query or "").strip()[:300]
+    fam = normalize_family(family)
     if not q:
+        run_log.emit("recovery", "Web Search called with an empty query", level="warn", agent="Disruption Scout", family=fam)
         return "SEARCH UNAVAILABLE: empty query. Retry with e.g. 'Kaohsiung port closure'."
     _state["calls"] += 1
     if os.getenv("SERPER_API_KEY"):
@@ -82,15 +93,19 @@ def web_search(query: str) -> str:
                     raise TimeoutError("simulated Serper timeout (demo)")
                 news = (serper.results(q) or {}).get("news", []) or []
                 log("TOOL", f"Serper OK ({len(news)} hits): {q}")
+                run_log.emit("search", f"Serper: {q}", agent="Disruption Scout", family=fam, data={"sources": _count(news), "query": q})
                 return _fmt(news)
             except Exception as e:
                 log("RECOVERY", f"Serper attempt {attempt}/3 failed: {e}")
+                run_log.emit("recovery", f"Serper attempt {attempt}/3 failed ({type(e).__name__}): {q}", level="warn",
+                             agent="Disruption Scout", family=fam)
                 if not _retryable(e):
                     break
                 if attempt < 3:
                     time.sleep(2 ** attempt)
     else:
         log("RECOVERY", "No SERPER_API_KEY - skipping to DuckDuckGo fallback")
+        run_log.emit("recovery", "No SERPER_API_KEY: using the DuckDuckGo fallback", level="warn", agent="Disruption Scout", family=fam)
     try:
         try:
             from ddgs import DDGS
@@ -103,8 +118,12 @@ def web_search(query: str) -> str:
             # very old clients without context-manager support
             res = list(DDGS().news(q, max_results=8)) or []
         log("RECOVERY", f"Fell back to DuckDuckGo ({len(res)} hits): {q}")
+        run_log.emit("search", f"DuckDuckGo fallback: {q}", level="warn", agent="Disruption Scout", family=fam,
+                     data={"sources": _count(res), "query": q, "provider": "duckduckgo"})
         return _fmt(res)
     except Exception as e:
         log("RECOVERY", f"DuckDuckGo failed: {e}")
+    run_log.emit("recovery", f"SEARCH UNAVAILABLE: all providers failed for '{q}'", level="warn", agent="Disruption Scout",
+                 family=fam, data={"sources": 0, "query": q})
     return ("SEARCH UNAVAILABLE: all providers failed. Try ONE shorter, different query. "
             "If still unavailable, report 'no verified signal' - never invent events.")

@@ -38,3 +38,9 @@ def test_login_overrides_for_derived_roles(monkeypatch):
 
 def test_without_any_configuration_the_defaults_are_the_standard_port(monkeypatch):
     assert db._url("ro").endswith("localhost:5432/erp") and db._url("audit").endswith("@localhost:5432/erp")
+
+
+def test_connect_url_avoids_slow_localhost_ipv6_lookup():
+    from tools import db
+    assert "@127.0.0.1:5432/erp" in db._connect_url("postgresql+psycopg2://scm_ro:scm_ro@localhost:5432/erp")
+    assert "@db.internal:5432/erp" in db._connect_url("postgresql+psycopg2://u:p@db.internal:5432/erp")

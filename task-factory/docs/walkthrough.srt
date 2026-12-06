@@ -1,0 +1,291 @@
+1
+00:00:00,000 --> 00:00:05,771
+This is the Task Factory, our entry for Track 1 of the Innodata AI Hackathon.
+
+2
+00:00:05,771 --> 00:00:15,289
+It reads a real repository at a fixed commit, and produces validated feature development tasks in Harbor format, automatically.
+
+3
+00:00:15,289 --> 00:00:21,660
+One pipeline covers all three required repositories: pallets click, zod, and jsoncpp.
+
+4
+00:00:22,860 --> 00:00:27,768
+Writing benchmark tasks by hand does not scale, and nobody can repeat it.
+
+5
+00:00:27,768 --> 00:00:44,915
+The rules ask for feature tasks only, starting from a commit where every existing test passes, five really different tasks per repository, and two Harbor checks: with nothing applied the reward must be zero, and with the reference solution it must be one.
+
+6
+00:00:44,915 --> 00:00:49,689
+Judges will rerun the pipeline in Docker, so repeatability comes first.
+
+7
+00:00:50,889 --> 00:00:56,280
+At the highest level, a repository goes in, and proven tasks come out.
+
+8
+00:00:56,280 --> 00:00:59,977
+The one rule behind the design is repeatability.
+
+9
+00:00:59,977 --> 00:01:03,905
+A task that fails validation is dropped and logged.
+
+10
+00:01:03,905 --> 00:01:06,061
+It is never patched by hand.
+
+11
+00:01:07,261 --> 00:01:08,925
+There are six stages.
+
+12
+00:01:08,925 --> 00:01:10,113
+Pin the commit.
+
+13
+00:01:10,113 --> 00:01:13,361
+A model proposes ideas, and we keep five.
+
+14
+00:01:13,361 --> 00:01:16,371
+A model writes the solution and tests.
+
+15
+00:01:16,371 --> 00:01:22,867
+Then we stop trusting the model: everything is validated in Docker by fixed rules.
+
+16
+00:01:22,867 --> 00:01:27,382
+A model writes the instruction, which is audited by code.
+
+17
+00:01:27,382 --> 00:01:31,501
+Finally, Harbor and mutation testing prove the task.
+
+18
+00:01:31,501 --> 00:01:38,076
+When a stage fails, the real test output goes back to the model, up to three times.
+
+19
+00:01:39,276 --> 00:01:42,633
+First, pin each repository to a release commit.
+
+20
+00:01:42,633 --> 00:01:46,133
+Every task records the full forty character hash.
+
+21
+00:01:46,133 --> 00:01:47,490
+Two details matter.
+
+22
+00:01:47,490 --> 00:01:53,489
+Click's release tag points at a tag object, so the code peels it to the real commit.
+
+23
+00:01:53,489 --> 00:02:04,346
+And zod is pinned to version four point five point four, because the newer releases declare a package manager that the guide's pnpm commands cannot run.
+
+24
+00:02:04,346 --> 00:02:11,560
+Twenty two unit tests cover the parsers, edit safety, diversity, mutation, and the validation matrix.
+
+25
+00:02:12,760 --> 00:02:18,114
+To get five tasks that really differ, the model proposes fifteen candidates.
+
+26
+00:02:18,114 --> 00:02:26,569
+Similarity is measured on behaviour, interface and touched areas, never on titles, so a rewording scores as a duplicate.
+
+27
+00:02:26,569 --> 00:02:29,880
+Anything too close to a chosen task is dropped.
+
+28
+00:02:29,880 --> 00:02:37,912
+And every new name must be absent from the pinned commit and from upstream, so the feature does not already exist.
+
+29
+00:02:37,912 --> 00:02:40,237
+This part is shown from the code.
+
+30
+00:02:40,237 --> 00:02:42,914
+A full model run has not happened yet.
+
+31
+00:02:44,114 --> 00:02:45,464
+Here is a real run.
+
+32
+00:02:45,464 --> 00:02:54,774
+This smoke test uses a scripted stand-in for the model, with one hand-written feature, so it proves the machinery, not the prompts.
+
+33
+00:02:54,774 --> 00:03:02,662
+On click, the baseline of two thousand four hundred and thirty four existing tests passes with the network off.
+
+34
+00:03:02,662 --> 00:03:07,139
+With only the new tests, four fail and nothing existing breaks.
+
+35
+00:03:07,139 --> 00:03:11,189
+With the solution, everything passes, twice, identically.
+
+36
+00:03:11,189 --> 00:03:16,377
+Harbor gives zero for nothing applied and one for the reference solution.
+
+37
+00:03:16,377 --> 00:03:18,438
+All four mutants were killed.
+
+38
+00:03:19,638 --> 00:03:23,989
+Each task is one folder with the five parts Harbor expects.
+
+39
+00:03:23,989 --> 00:03:28,341
+The instruction is the only file the evaluated system sees.
+
+40
+00:03:28,341 --> 00:03:33,651
+Task dot toml carries the repository, license, and the full base commit.
+
+41
+00:03:33,651 --> 00:03:37,486
+The Dockerfile builds the repository at that commit.
+
+42
+00:03:37,486 --> 00:03:41,690
+The reference patch and its apply script sit in solution.
+
+43
+00:03:41,690 --> 00:03:46,263
+Hidden tests, the two test lists, and the grader sit in tests.
+
+44
+00:03:47,463 --> 00:03:51,460
+The instruction is written by a model and then audited by code.
+
+45
+00:03:51,460 --> 00:04:02,248
+The audit rejects a statement that leaves out a new name, leaves out an error message the hidden tests match on, or copies four or more consecutive lines of the solution.
+
+46
+00:04:02,248 --> 00:04:08,403
+Here, the error message the tests expect is quoted in requirement four, so a solver can match it.
+
+47
+00:04:09,603 --> 00:04:15,904
+These are the two commands judges run, executed here with Harbor zero point twenty five.
+
+48
+00:04:15,904 --> 00:04:18,840
+With nothing applied, the reward is zero.
+
+49
+00:04:18,840 --> 00:04:21,632
+With the reference solution, it is one.
+
+50
+00:04:21,632 --> 00:04:34,234
+The grader follows the guide exactly: any regression gives zero, otherwise the share of fail to pass tests that pass, and a run with no results is a crash, never a silent zero.
+
+51
+00:04:35,434 --> 00:04:38,884
+Passing tests do not prove they check anything.
+
+52
+00:04:38,884 --> 00:04:45,785
+So we break the reference solution on purpose, one line at a time, and rerun the hidden tests.
+
+53
+00:04:45,785 --> 00:04:50,483
+If a mutant survives, the tests are not checking that behaviour.
+
+54
+00:04:50,483 --> 00:04:53,346
+A task below fifty percent is rejected.
+
+55
+00:04:53,346 --> 00:04:56,869
+On the click task, all four mutants were killed.
+
+56
+00:04:58,069 --> 00:05:06,536
+All three repositories were built at their pinned commits, and their existing suites ran clean, with the network off.
+
+57
+00:05:06,536 --> 00:05:10,226
+Click, two thousand four hundred thirty four tests.
+
+58
+00:05:10,226 --> 00:05:13,265
+Zod, five thousand one hundred forty five.
+
+59
+00:05:13,265 --> 00:05:15,870
+Jsoncpp, one hundred thirty results.
+
+60
+00:05:15,870 --> 00:05:20,646
+To be clear, tasks on zod and jsoncpp have not been generated yet.
+
+61
+00:05:20,646 --> 00:05:31,138
+Jsoncpp keeps all its cases in one binary, so the factory reads per case results, and tolerates the build failing before the solution is applied.
+
+62
+00:05:32,338 --> 00:05:36,157
+Running the machinery found three real bugs, all fixed.
+
+63
+00:05:36,157 --> 00:05:39,768
+A JSON reader returned the first object of an array.
+
+64
+00:05:39,768 --> 00:05:45,600
+Click's pager tests need the less program, so without it the baseline was not green.
+
+65
+00:05:45,600 --> 00:05:51,780
+And a new test that could not import crashed test collection, hiding every existing test.
+
+66
+00:05:51,780 --> 00:05:58,793
+That is why click now runs with continue on collection errors, and jsoncpp builds in keep going mode.
+
+67
+00:05:59,993 --> 00:06:02,557
+To be honest about where it stands.
+
+68
+00:06:02,557 --> 00:06:15,156
+Done: the pipeline for all three repositories, Harbor checks verified on one click task, green baselines on all three, twenty two unit tests, and the written documentation.
+
+69
+00:06:15,156 --> 00:06:27,903
+Not yet: the full run of five tasks on each repository with a real model, which also tests the prompts, a clean submission repository, and evidence for zod and jsoncpp tasks.
+
+70
+00:06:29,103 --> 00:06:37,731
+To run it yourself: install, set a model key in an environment variable, run doctor, then run all three repositories.
+
+71
+00:06:37,731 --> 00:06:42,672
+Packages, evidence and a single report page land in the out folder.
+
+72
+00:06:42,672 --> 00:06:49,457
+Everything is declared in the technical write-up, including models, assumptions, and limits.
+
+73
+00:06:49,457 --> 00:06:51,153
+Thank you for watching.

@@ -46,6 +46,15 @@ def describe(role: str) -> str:
     return f"{u.host}:{u.port}/{u.database} as {u.username}"
 
 
+def _connect_url(url: str) -> str:
+    """On Windows, 'localhost' resolves to ::1 first and every new connection waits about 2 s for it to time out before
+    falling back to IPv4. The Docker port is published on IPv4, so connect to 127.0.0.1 directly."""
+    u = make_url(url)
+    if u.host == "localhost":
+        u = u.set(host="127.0.0.1")
+    return u.render_as_string(hide_password=False)
+
+
 def get_engine(role: str = "ro") -> Engine:
     """role: 'ro' (agents, read-only), 'audit' (action_log / dead_letter writer), 'migrate' (DDL)."""
     url = _url(role)
@@ -53,7 +62,7 @@ def get_engine(role: str = "ro") -> Engine:
     with _LOCK:
         if key not in _ENGINES:
             _ENGINES[key] = create_engine(
-                url, pool_pre_ping=True, pool_size=5, max_overflow=5, pool_recycle=1800, pool_timeout=10,
+                _connect_url(url), pool_pre_ping=True, pool_size=5, max_overflow=5, pool_recycle=1800, pool_timeout=10,
                 connect_args={"options": _OPTIONS[role], "connect_timeout": 5})
         return _ENGINES[key]
 

@@ -1,0 +1,12 @@
+# Optional: run the factory itself in a container. It drives the HOST Docker daemon, so start it with the socket mounted:
+#   docker build -f docker/Dockerfile.runner -t task-factory .
+#   docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/out:/factory/out" -e ANTHROPIC_API_KEY task-factory run --repo all
+# Known limit: Harbor bind-mounts task folders into containers using paths on the host, so out/ must be mounted at the same path inside and
+# outside. The supported, tested route is the host install in README.md.
+FROM python:3.12-slim-bookworm
+RUN apt-get update && apt-get install -y --no-install-recommends git docker.io ca-certificates && rm -rf /var/lib/apt/lists/*
+WORKDIR /factory
+COPY pyproject.toml pins.json ./
+COPY factory ./factory
+RUN pip install --no-cache-dir -e .
+ENTRYPOINT ["task-factory"]

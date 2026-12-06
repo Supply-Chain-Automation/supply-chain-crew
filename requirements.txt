@@ -10,3 +10,6 @@ python-dotenv
 reportlab   # knowledge-base PDF generation (reproducible builds)
 python-docx   # knowledge_base/source/build_docx.py
 pytest
+fastapi            # Disruption Desk API (api/)
+uvicorn[standard]
+httpx              # FastAPI TestClient (tests/test_api_*.py)

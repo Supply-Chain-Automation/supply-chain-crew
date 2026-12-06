@@ -1,0 +1,2 @@
+[console_scripts]
+task-factory = factory.cli:main
