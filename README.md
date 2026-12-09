@@ -135,4 +135,4 @@ The ERP tests need the database running. Search, RAG and n8n tests are mocked an
 | 6 (lead) | `schemas/payload.py`, `tools/n8n_tool.py`, `agents/coordinator.py`, `main.py`, README |
 
 ## Video
-Loom walkthrough (5 min): _link to be added after recording_
+Loom walkthrough (5 min): https://drive.google.com/file/d/1d4cCp8IJ_vup-Vn2sp3cW1vTlMFQbEVX/view?usp=sharing
